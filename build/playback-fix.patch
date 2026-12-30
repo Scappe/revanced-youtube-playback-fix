@@ -1,0 +1,188 @@
+diff --git a/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/ClientType.java b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/ClientType.java
+index 80411bccb..e3747442c 100644
+--- a/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/ClientType.java
++++ b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/ClientType.java
+@@ -121,11 +121,11 @@ public enum ClientType {
+     VISIONOS(101,
+             "VISIONOS",
+             "Apple",
+-            "RealityDevice14,1",
++            "RealityDevice17,1",
+             "visionOS",
+-            "1.3.21O771",
+-            "0.1",
+-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
++            "26.5.23O471",
++            "1.02", // Version 0.1 fails with HTTP 400 for some visitor ids.
++            "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+             false,
+             false,
+             true,
+diff --git a/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/DisableOnesiePatch.java b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/DisableOnesiePatch.java
+new file mode 100644
+index 000000000..a84ccbd80
+--- /dev/null
++++ b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/DisableOnesiePatch.java
+@@ -0,0 +1,27 @@
++package app.revanced.extension.shared.spoof;
++
++import app.revanced.extension.shared.settings.BaseSettings;
++
++/**
++ * Skips the Onesie request while video streams are spoofed.
++ *
++ * Onesie bundles the player request with the first media bytes. With spoofed streams it fails
++ * with HTTP 413 on every load, and the player only then sends the regular player request.
++ * Returning null from the Onesie request factory is a path the app already takes when the
++ * server config turns Onesie off.
++ */
++@SuppressWarnings("unused")
++public final class DisableOnesiePatch {
++
++    private static final boolean SPOOF_STREAMING_DATA = BaseSettings.SPOOF_VIDEO_STREAMS.get();
++
++    private DisableOnesiePatch() {
++    }
++
++    /**
++     * Injection point. Called at the start of the Onesie request factory.
++     */
++    public static boolean disableOnesie() {
++        return SPOOF_STREAMING_DATA;
++    }
++}
+diff --git a/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/SpoofVideoStreamsPatch.java b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/SpoofVideoStreamsPatch.java
+index dc85b382e..f0110fdef 100644
+--- a/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/SpoofVideoStreamsPatch.java
++++ b/extensions/shared/library/src/main/java/app/revanced/extension/shared/spoof/SpoofVideoStreamsPatch.java
+@@ -45,7 +45,7 @@ public class SpoofVideoStreamsPatch {
+     @Nullable
+     private static volatile Map<String, String> lastRequestHeaders;
+ 
+-    private static volatile ClientType preferredClient = ClientType.ANDROID_REEL_NO_AUTH;
++    private static volatile ClientType preferredClient = ClientType.VISIONOS;
+ 
+     /**
+      * @return If this patch was included during patching.
+diff --git a/extensions/youtube/src/main/java/app/revanced/extension/youtube/settings/Settings.java b/extensions/youtube/src/main/java/app/revanced/extension/youtube/settings/Settings.java
+index d4d947920..05feb3f60 100644
+--- a/extensions/youtube/src/main/java/app/revanced/extension/youtube/settings/Settings.java
++++ b/extensions/youtube/src/main/java/app/revanced/extension/youtube/settings/Settings.java
+@@ -393,7 +393,7 @@ public class Settings extends YouTubeAndMusicSettings {
+     public static final BooleanSetting EXTERNAL_BROWSER = new BooleanSetting("revanced_external_browser", TRUE, true);
+     public static final BooleanSetting SPOOF_DEVICE_DIMENSIONS = new BooleanSetting("revanced_spoof_device_dimensions", FALSE, true,
+             "revanced_spoof_device_dimensions_user_dialog_message");
+-    public static final EnumSetting<ClientType> SPOOF_VIDEO_STREAMS_CLIENT_TYPE = new EnumSetting<>("revanced_spoof_video_streams_client_type", ClientType.ANDROID_REEL_NO_AUTH, true, parent(SPOOF_VIDEO_STREAMS));
++    public static final EnumSetting<ClientType> SPOOF_VIDEO_STREAMS_CLIENT_TYPE = new EnumSetting<>("revanced_spoof_video_streams_client_type", ClientType.VISIONOS, true, parent(SPOOF_VIDEO_STREAMS));
+     public static final BooleanSetting SPOOF_VIDEO_STREAMS_AV1 = new BooleanSetting("revanced_spoof_video_streams_av1", FALSE, true,
+             "revanced_spoof_video_streams_av1_user_dialog_message", new SpoofClientAv1Availability());
+ 
+diff --git a/gradle.properties b/gradle.properties
+index 0ef9f0617..2ef7105ba 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -4,4 +4,4 @@ org.gradle.parallel = true
+ android.useAndroidX = true
+ android.uniquePackageNames = false
+ kotlin.code.style = official
+-version = 6.1.1-dev.4
++version = 6.2.1-playbackfix.2
+diff --git a/patches/build.gradle.kts b/patches/build.gradle.kts
+index 87ac8faec..f1cad654c 100644
+--- a/patches/build.gradle.kts
++++ b/patches/build.gradle.kts
+@@ -2,12 +2,12 @@ group = "app.revanced"
+ 
+ patches {
+     about {
+-        name = "ReVanced Patches"
+-        description = "Patches for ReVanced"
+-        source = "git@github.com:revanced/revanced-patches.git"
+-        author = "ReVanced"
+-        contact = "patches@revanced.app"
+-        website = "https://revanced.app"
++        name = "YouTube playback fix (unofficial ReVanced build)"
++        description = "Unofficial build of ReVanced Patches with fixes for YouTube videos that buffer or stop after one minute"
++        source = "https://github.com/Scappe/revanced-youtube-playback-fix"
++        author = "ReVanced contributors, built by Scappe"
++        contact = "https://github.com/Scappe/revanced-youtube-playback-fix/issues"
++        website = "https://github.com/Scappe/revanced-youtube-playback-fix"
+         license = "GNU General Public License v3.0"
+     }
+ }
+diff --git a/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/Fingerprints.kt b/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/Fingerprints.kt
+new file mode 100644
+index 000000000..004de0492
+--- /dev/null
++++ b/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/Fingerprints.kt
+@@ -0,0 +1,30 @@
++package app.revanced.patches.youtube.misc.spoof
++
++import app.revanced.patcher.accessFlags
++import app.revanced.patcher.custom
++import app.revanced.patcher.gettingFirstMethodDeclarativelyOrNull
++import app.revanced.patcher.parameterTypes
++import app.revanced.patcher.patch.BytecodePatchContext
++import com.android.tools.smali.dexlib2.AccessFlags
++
++/**
++ * Static factory that builds the Onesie request, which bundles the player request with the first
++ * media bytes. Matched by its descriptor shape because the class has no unique strings.
++ * In 20.40.45 this is `aiqr.e`.
++ */
++internal val BytecodePatchContext.onesieRequestFactoryMethod by gettingFirstMethodDeclarativelyOrNull {
++    accessFlags(AccessFlags.PUBLIC, AccessFlags.STATIC)
++    parameterTypes(
++        "L",
++        "Lj\$/util/Optional;",
++        "Ljava/lang/String;",
++        "Lj\$/time/Duration;",
++        "L",
++        "[B",
++        "Ljava/lang/Integer;",
++        "L",
++        "L",
++        "Z",
++    )
++    custom { returnType == definingClass }
++}
+diff --git a/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/SpoofVideoStreamsPatch.kt b/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/SpoofVideoStreamsPatch.kt
+index 05a8f57ca..bc1046055 100644
+--- a/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/SpoofVideoStreamsPatch.kt
++++ b/patches/src/main/kotlin/app/revanced/patches/youtube/misc/spoof/SpoofVideoStreamsPatch.kt
+@@ -1,5 +1,6 @@
+ package app.revanced.patches.youtube.misc.spoof
+ 
++import app.revanced.patcher.extensions.addInstructionsWithLabels
+ import app.revanced.patcher.patch.BytecodePatchContext
+ import app.revanced.patches.all.misc.resources.addResources
+ import app.revanced.patches.shared.misc.settings.preference.ListPreference
+@@ -52,6 +53,28 @@ val spoofVideoStreamsPatch = spoofVideoStreamsPatch(
+     executeBlock = {
+         addResources("youtube", "misc.fix.playback.spoofVideoStreamsPatch")
+ 
++        // Skip the Onesie request while spoofing. With spoofed streams it fails with HTTP 413 on every load,
++        // and the player sends the regular player request only after that failure. Returning null is the
++        // path the app takes when server config turns Onesie off.
++        onesieRequestFactoryMethod?.apply {
++            val parameterRegisters = parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
++            // v0 must be a local register, not a parameter.
++            if (implementation!!.registerCount > parameterRegisters) {
++                addInstructionsWithLabels(
++                    0,
++                    """
++                        invoke-static {}, Lapp/revanced/extension/shared/spoof/DisableOnesiePatch;->disableOnesie()Z
++                        move-result v0
++                        if-eqz v0, :onesie_enabled
++                        const/4 v0, 0x0
++                        return-object v0
++                        :onesie_enabled
++                        nop
++                    """,
++                )
++            }
++        }
++
+         PreferenceScreen.MISC.addPreferences(
+             PreferenceScreenPreference(
+                 key = "revanced_spoof_video_streams_screen",

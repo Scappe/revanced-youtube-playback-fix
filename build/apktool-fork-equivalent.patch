@@ -1,0 +1,80 @@
+diff --git a/brut.apktool/apktool-lib/src/main/java/brut/androlib/ApkDecoder.java b/brut.apktool/apktool-lib/src/main/java/brut/androlib/ApkDecoder.java
+index a999052d..f378d90f 100644
+--- a/brut.apktool/apktool-lib/src/main/java/brut/androlib/ApkDecoder.java
++++ b/brut.apktool/apktool-lib/src/main/java/brut/androlib/ApkDecoder.java
+@@ -63,6 +63,11 @@ public class ApkDecoder {
+         mBuildError = new AtomicReference<>(null);
+     }
+ 
++    public ApkDecoder(ApkInfo apkInfo, Config config) {
++        this(apkInfo.getApkFile(), config);
++        mApkInfo = apkInfo;
++    }
++
+     public ApkInfo decode(File outDir) throws AndrolibException {
+         if (!mConfig.forceDelete && outDir.exists()) {
+             throw new OutDirExistsException();
+@@ -324,9 +329,14 @@ public class ApkDecoder {
+             mApkInfo.setMinSdkVersion(Integer.toString(mMinSdkVersion));
+         }
+ 
+-        // record uncompressed files
++        recordUncompressedFiles(mResDecoder.getResFileMapping());
++
++        // write apk info to file
++        mApkInfo.save(new File(outDir, "apktool.yml"));
++    }
++
++    public void recordUncompressedFiles(Map<String, String> resFileMapping) throws AndrolibException {
+         try {
+-            Map<String, String> resFileMapping = mResDecoder.getResFileMapping();
+             Set<String> uncompressedExts = new HashSet<>();
+             Set<String> uncompressedFiles = new HashSet<>();
+             Directory in = mApkFile.getDirectory();
+@@ -377,8 +387,5 @@ public class ApkDecoder {
+         } catch (DirectoryException ex) {
+             throw new AndrolibException(ex);
+         }
+-
+-        // write apk info to file
+-        mApkInfo.save(new File(outDir, "apktool.yml"));
+     }
+ }
+diff --git a/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/ResourcesDecoder.java b/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/ResourcesDecoder.java
+index f94b6ddc..051abf80 100644
+--- a/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/ResourcesDecoder.java
++++ b/brut.apktool/apktool-lib/src/main/java/brut/androlib/res/ResourcesDecoder.java
+@@ -197,7 +197,7 @@ public class ResourcesDecoder {
+         }
+     }
+ 
+-    private XmlSerializer newXmlSerializer() throws AndrolibException {
++    public XmlSerializer newXmlSerializer() throws AndrolibException {
+         try {
+             XmlSerializer serial = new MXSerializer();
+             serial.setFeature(MXSerializer.FEATURE_ATTR_VALUE_NO_ESCAPE, true);
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 44d71637..7e10d2c7 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -75,6 +75,8 @@ allprojects {
+ }
+ 
+ subprojects {
++    group = "app.revanced"
++    version = "2.10.1.1"
+     apply(plugin = "java")
+     apply(plugin = "java-library")
+ 
+@@ -111,9 +113,9 @@ subprojects {
+             publications {
+                 register("mavenJava", MavenPublication::class) {
+                     from(components["java"])
+-                    groupId = "org.apktool"
++                    groupId = "app.revanced"
+                     artifactId = project.name
+-                    version = apktoolVersion
++                    version = "2.10.1.1"
+ 
+                     pom {
+                         name = "Apktool"

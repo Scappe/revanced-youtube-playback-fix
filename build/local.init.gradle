@@ -1,0 +1,17 @@
+// Artefatti ReVanced compilati localmente + mirror Google di Maven Central (evita i 429).
+def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def swap = { repos -> repos.withType(MavenArtifactRepository).configureEach { r ->
+    if (r.url.toString().startsWith('https://repo.maven.apache.org')) r.url = uri(MIRROR) } }
+beforeSettings { s ->
+    swap(s.pluginManagement.repositories)
+    s.pluginManagement.repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://jitpack.io' } }
+            filter { includeGroupByRegex 'com\\.github\\.ReVanced.*' }
+        }
+        mavenLocal(); google(); mavenCentral(); gradlePluginPortal() }
+    swap(s.dependencyResolutionManagement.repositories)
+    s.dependencyResolutionManagement.repositories { mavenLocal() }
+}
+beforeProject { p -> swap(p.repositories); swap(p.buildscript.repositories) }
+allprojects { p -> p.tasks.withType(Sign).configureEach { enabled = false } }
